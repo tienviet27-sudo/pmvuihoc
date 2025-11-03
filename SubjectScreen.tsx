@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Subject, Question } from './types.ts';
+import { Subject, Question, Lesson } from './types.ts';
 import Quiz from './Quiz.tsx';
 import { GoogleGenAI, Type } from '@google/genai';
 
@@ -10,11 +10,12 @@ interface SubjectScreenProps {
 }
 
 const SubjectScreen: React.FC<SubjectScreenProps> = ({ subject, onGoHome, onAddStars }) => {
+  const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
   const [quizQuestions, setQuizQuestions] = useState<Question[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const generateQuestions = useCallback(async () => {
+  const generateQuestions = useCallback(async (lesson: Lesson) => {
     setIsLoading(true);
     setError(null);
     try {
@@ -24,7 +25,7 @@ const SubjectScreen: React.FC<SubjectScreenProps> = ({ subject, onGoHome, onAddS
       const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
-        contents: `Tạo 3 câu hỏi trắc nghiệm cho học sinh lớp 5 về môn ${subject.name}, chủ đề "${subject.lesson.title}". Mỗi câu hỏi có 4 lựa chọn, trong đó chỉ có một đáp án đúng.`,
+        contents: `Tạo 3 câu hỏi trắc nghiệm cho học sinh lớp 5 về môn ${subject.name}, chủ đề "${lesson.title}". Mỗi câu hỏi có 4 lựa chọn, trong đó chỉ có một đáp án đúng.`,
         config: {
           responseMimeType: 'application/json',
           responseSchema: {
@@ -56,15 +57,26 @@ const SubjectScreen: React.FC<SubjectScreenProps> = ({ subject, onGoHome, onAddS
     } catch (e) {
       console.error("Không thể tạo câu hỏi:", e);
       setError('Không thể tạo câu hỏi mới. Sử dụng bộ câu hỏi có sẵn.');
-      setQuizQuestions(subject.questions);
+      setQuizQuestions(lesson.questions);
     } finally {
       setIsLoading(false);
     }
-  }, [subject]);
+  }, [subject.name]);
 
-  useEffect(() => {
-    generateQuestions();
+  const handleSelectLesson = useCallback((lesson: Lesson) => {
+    setSelectedLesson(lesson);
+    generateQuestions(lesson);
   }, [generateQuestions]);
+  
+  const handleBack = () => {
+    if (selectedLesson) {
+      setSelectedLesson(null);
+      setQuizQuestions([]);
+      setError(null);
+    } else {
+      onGoHome();
+    }
+  }
 
   const renderQuiz = () => {
     if (isLoading) {
@@ -76,12 +88,16 @@ const SubjectScreen: React.FC<SubjectScreenProps> = ({ subject, onGoHome, onAddS
       );
     }
 
-    const questionsToDisplay = quizQuestions.length > 0 ? quizQuestions : subject.questions;
+    const questionsToDisplay = quizQuestions.length > 0 ? quizQuestions : selectedLesson?.questions ?? [];
 
     return (
       <>
         {error && <p className="text-center text-sm text-red-600 mb-4">{error}</p>}
-        <Quiz questions={questionsToDisplay} onComplete={onAddStars} />
+        {questionsToDisplay.length > 0 ? (
+          <Quiz questions={questionsToDisplay} onComplete={onAddStars} />
+        ) : (
+          <p>Không có câu hỏi nào cho bài học này.</p>
+        )}
       </>
     );
   };
@@ -90,7 +106,7 @@ const SubjectScreen: React.FC<SubjectScreenProps> = ({ subject, onGoHome, onAddS
     <div className="bg-white p-6 rounded-2xl shadow-lg animate-fade-in">
       <header className="flex items-center mb-6">
         <button
-          onClick={onGoHome}
+          onClick={handleBack}
           className="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 px-4 rounded-full mr-4 transition-colors"
         >
           &larr; Quay lại
@@ -99,16 +115,36 @@ const SubjectScreen: React.FC<SubjectScreenProps> = ({ subject, onGoHome, onAddS
         <h1 className="text-3xl font-extrabold">{subject.name}</h1>
       </header>
 
-      <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200">
-        <h2 className="text-2xl font-bold mb-3">{subject.lesson.title}</h2>
-        <img src={subject.lesson.imageUrl} alt={subject.lesson.title} className="w-full h-48 object-cover rounded-lg mb-4" />
-        <p className="text-gray-700 leading-relaxed">{subject.lesson.content}</p>
-      </div>
-      
-      <div className="border-t pt-6">
-        <h2 className="text-2xl font-bold mb-4">Bài tập vận dụng</h2>
-        {renderQuiz()}
-      </div>
+      {!selectedLesson ? (
+        <div>
+          <h2 className="text-2xl font-bold mb-4 text-center">Chọn một bài học</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {subject.lessons.map((lesson, index) => (
+              <div
+                key={index}
+                onClick={() => handleSelectLesson(lesson)}
+                className="bg-gray-50 hover:bg-blue-100 p-6 rounded-xl shadow-sm cursor-pointer transition-all duration-300 transform hover:scale-105 border-2 border-transparent hover:border-blue-300"
+              >
+                <h3 className="text-xl font-bold text-gray-800">{lesson.title}</h3>
+                <p className="text-gray-600 mt-2 line-clamp-2">{lesson.content}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-200">
+            <h2 className="text-2xl font-bold mb-3">{selectedLesson.title}</h2>
+            <img src={selectedLesson.imageUrl} alt={selectedLesson.title} className="w-full h-48 object-cover rounded-lg mb-4" />
+            <p className="text-gray-700 leading-relaxed">{selectedLesson.content}</p>
+          </div>
+          
+          <div className="border-t pt-6">
+            <h2 className="text-2xl font-bold mb-4">Bài tập vận dụng</h2>
+            {renderQuiz()}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

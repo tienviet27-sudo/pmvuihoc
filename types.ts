@@ -25,17 +25,19 @@ export interface Game {
   questions: GameQuestion[];
 }
 
+export interface Lesson {
+  title: string;
+  content: string;
+  imageUrl: string;
+  questions: Question[];
+}
+
 
 export interface Subject {
   name: SubjectName;
   icon: string;
   color: string;
   gradient: string;
-  lesson: {
-    title: string;
-    content: string;
-    imageUrl: string;
-  };
-  questions: Question[];
+  lessons: Lesson[];
   game: Game;
 }
