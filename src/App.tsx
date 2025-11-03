@@ -17,19 +17,17 @@ const App: React.FC = () => {
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [selectedGameSubject, setSelectedGameSubject] = useState<Subject | null>(null);
   const [totalStars, setTotalStars] = useState(125);
+  const [userName, setUserName] = useState('Bạn');
   
   const [showSettings, setShowSettings] = useState(false);
   const [isMusicPlaying, setIsMusicPlaying] = useState(true);
   const [musicVolume, setMusicVolume] = useState(0.5);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // This useEffect now manages an already-initialized audio element.
   useEffect(() => {
-    // It only runs if audioRef.current exists.
     if (audioRef.current) {
       audioRef.current.volume = musicVolume;
       if (isMusicPlaying) {
-        // This will attempt to play music if the user toggles it on in settings.
         audioRef.current.play().catch(error => console.log("Audio play might require user interaction.", error));
       } else {
         audioRef.current.pause();
@@ -38,19 +36,18 @@ const App: React.FC = () => {
   }, [isMusicPlaying, musicVolume]);
 
 
-  const handleStart = useCallback(() => {
-    // Initialize audio on the first user interaction.
+  const handleStart = useCallback((name: string) => {
     if (!audioRef.current) {
       audioRef.current = new Audio(MUSIC_URL);
       audioRef.current.loop = true;
     }
     
-    // Set volume and play, now that we have user permission.
     audioRef.current.volume = musicVolume;
     if (isMusicPlaying) {
       audioRef.current.play().catch(error => console.error("Audio playback failed on start:", error));
     }
-
+    
+    setUserName(name);
     setCurrentScreen('home');
   }, [isMusicPlaying, musicVolume]);
 
@@ -94,7 +91,7 @@ const App: React.FC = () => {
       case 'home':
         return (
           <HomeScreen
-            userName="Phong"
+            userName={userName}
             stars={totalStars}
             subjects={SUBJECTS}
             onSelectSubject={handleSelectSubject}
